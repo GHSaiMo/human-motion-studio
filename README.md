@@ -1,5 +1,7 @@
 # 人体动作工作室 · Human Motion Studio
 
+**[在线体验人体动作工作室 →](https://ghsaimo.github.io/human-motion-studio/)**　支持电脑和手机，无需安装。
+
 在浏览器中预览 3D 人物动作、切换服装、调整镜头和观察布料运动。项目内置 **20 个动作、17 套服装**，默认角色穿雾紫色瑜伽服，扎高马尾，戴白色口罩，赤足行走。
 
 ## 健身动作
@@ -64,6 +66,8 @@ npm run typecheck     # TypeScript 类型检查
 npm run build         # 生成 dist/
 npm run preview       # 本地预览生产构建
 ```
+
+合并到 `main` 后，[GitHub Actions](./.github/workflows/pages.yml) 会自动运行测试和生产构建，成功后将 `dist/` 发布到 GitHub Pages。
 
 仅在修改 Rust 求解器后需要安装 Rust 工具链和 Bash，并重新编译两份 WASM。
 
