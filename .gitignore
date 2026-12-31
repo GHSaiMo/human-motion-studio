@@ -1,0 +1,41 @@
+# Local development and build output
+node_modules/
+dist/
+coverage/
+.vite/
+target/
+*.log
+*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/
+playwright-report/
+test-results/
+
+# Machine-specific configuration and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Keep personal references, face textures and unlicensed imports outside public/.
+# Vite copies every file in public/ to dist/, even files ignored by Git.
+/private/
+/local-assets/
+/references/
+/captures/
+/src/assets/muse-face.*
+*.blend
+*.blend[0-9]*
+*.fbx
+*.bvh
+*.vrm
+*.mov
+*.mp4
+*.glb
+!public/assets/characters/studio-muse.glb

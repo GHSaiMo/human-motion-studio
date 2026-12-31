@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const stored = localStorage.getItem('color-scheme');
+        if (stored === 'light' || stored === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = stored;
+        }
+      } catch {}
+    </script>
+    <title>人体动作工作室</title>
+    <meta
+      name="description"
+      content="实时预览人物动作与服装，调整布料、镜头和背景。"
+    />
+  </head>
+  <body>
+    <main class="studio-shell">
+      <section id="stage" class="stage" aria-label="三维人物预览">
+        <header class="stage-header">
+          <h1>人体动作工作室</h1>
+          <p id="stage-subtitle">拖动旋转视角，滚动或双指缩放。</p>
+        </header>
+
+        <div id="stat" class="stat-readout" aria-live="off"></div>
+
+        <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+          <div class="loading-card">
+            <div class="loading-bar"><i></i></div>
+            <span id="loading-text">正在加载工作室资源…</span>
+          </div>
+        </div>
+
+        <p id="active-caption" class="stage-caption" aria-live="polite"></p>
+      </section>
+
+      <aside id="sidebar" class="sidebar" aria-label="工作室控制面板">
+        <nav class="mobile-tabs" role="tablist" aria-label="控制选项">
+          <button type="button" role="tab" data-tab="moves" aria-selected="true">动作</button>
+          <button type="button" role="tab" data-tab="look" aria-selected="false">人物</button>
+          <button type="button" role="tab" data-tab="outfit" aria-selected="false">服装</button>
+          <button type="button" role="tab" data-tab="camera" aria-selected="false">镜头</button>
+        </nav>
+
+        <div class="sidebar-scroll">
+          <!-- 1. PRESET MOTIONS -->
+          <section class="panel-group is-active" data-panel="moves">
+            <fieldset class="control-block">
+              <legend>播放控制</legend>
+              <div class="transport-row">
+                <button type="button" id="btn-play" class="pill-btn is-primary" aria-pressed="true">
+                  暂停
+                </button>
+                <button type="button" id="btn-reset-pose" class="pill-btn">
+                  重新播放
+                </button>
+              </div>
+              <div class="slider-stack">
+                <label class="slider-field" for="slider-speed">
+                  <span class="slider-head">
+                    <span>播放速度</span>
+                    <output id="out-speed" for="slider-speed">1.00×</output>
+                  </span>
+                  <input
+                    id="slider-speed"
+                    type="range"
+                    min="0.2"
+                    max="1.8"
+                    step="0.05"
+                    value="1.0"
+                  />
+                </label>
+                <label class="slider-field" for="slider-sway">
+                  <span class="slider-head">
+                    <span>摆胯幅度</span>
+                    <output id="out-sway" for="slider-sway">45%</output>
+                  </span>
+                  <input
+                    id="slider-sway"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value="0.45"
+                  />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="control-block">
+              <legend class="motion-legend">动作预设</legend>
+              <div id="motion-grid"></div>
+              <p id="motion-desc" class="preset-note"></p>
+            </fieldset>
+          </section>
+
+          <!-- 2. CHARACTER -->
+          <section class="panel-group" data-panel="look">
+            <fieldset class="control-block" id="chest-physics" hidden>
+              <legend>胸部动态模拟</legend>
+              <div id="chest-modes" class="pill-grid pill-grid-3" role="group" aria-label="支撑方式"></div>
+              <p class="preset-note" id="chest-note" aria-live="polite"></p>
+              <div id="chest-tuning">
+                <div class="slider-stack sub-grid">
+                  <label class="slider-field" for="chest-softness">
+                    <span class="slider-head">
+                      <span>柔软度</span>
+                      <output id="out-chest-softness" for="chest-softness"></output>
+                    </span>
+                    <input type="range" min="1" max="2" step="0.05" id="chest-softness" />
+                  </label>
+                  <label class="slider-field" for="chest-damping">
+                    <span class="slider-head">
+                      <span>回弹阻尼</span>
+                      <output id="out-chest-damping" for="chest-damping"></output>
+                    </span>
+                    <input type="range" min="0.25" max="1" step="0.05" id="chest-damping" />
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset class="control-block" id="mask-controls">
+              <legend>面部配饰</legend>
+              <div id="mask-grid" class="pill-grid pill-grid-2">
+                <button type="button" class="pill-btn" data-mask="off" aria-pressed="false">不戴口罩</button>
+                <button type="button" class="pill-btn" data-mask="on" aria-pressed="true">白色口罩</button>
+              </div>
+            </fieldset>
+          </section>
+
+          <!-- 3. OUTFIT, HOSIERY & REAL-TIME WASM CLOTH -->
+          <section class="panel-group" data-panel="outfit">
+            <fieldset class="control-block">
+              <legend>服装预设</legend>
+              <div id="outfit-grid" class="pill-grid pill-grid-2"></div>
+              <p id="outfit-desc" class="preset-note"></p>
+            </fieldset>
+
+            <fieldset class="control-block">
+              <legend>鞋袜搭配</legend>
+              <div id="hosiery-grid" class="pill-grid pill-grid-3"></div>
+              <div id="footwear-grid" class="pill-grid pill-grid-2 sub-grid">
+                <button type="button" class="pill-btn" data-footwear="on" aria-pressed="false">高跟鞋</button>
+                <button type="button" class="pill-btn" data-footwear="off" aria-pressed="true">不穿鞋</button>
+              </div>
+              <p id="hosiery-desc" class="preset-note"></p>
+            </fieldset>
+
+            <fieldset class="control-block" id="cloth-physics" hidden>
+              <legend>布料模拟</legend>
+              <div class="slider-stack">
+                <label class="slider-field" for="slider-stiffness">
+                  <span class="slider-head">
+                    <span>面料硬挺度</span>
+                    <output id="out-stiffness" for="slider-stiffness">42%</output>
+                  </span>
+                  <input
+                    id="slider-stiffness"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value="0.42"
+                  />
+                </label>
+                <label class="slider-field" for="slider-damping">
+                  <span class="slider-head">
+                    <span>阻尼</span>
+                    <output id="out-damping" for="slider-damping">28%</output>
+                  </span>
+                  <input
+                    id="slider-damping"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value="0.28"
+                  />
+                </label>
+                <label class="slider-field" for="slider-wind">
+                  <span class="slider-head">
+                    <span>风力</span>
+                    <output id="out-wind" for="slider-wind">22%</output>
+                  </span>
+                  <input
+                    id="slider-wind"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value="0.22"
+                  />
+                </label>
+              </div>
+            </fieldset>
+          </section>
+
+          <!-- 4. CAMERA & STUDIO SETTINGS -->
+          <section class="panel-group" data-panel="camera">
+            <fieldset class="control-block">
+              <legend>镜头模式</legend>
+              <div id="track-grid" class="pill-grid pill-grid-3">
+                <button type="button" class="pill-btn" data-track="orbit" aria-pressed="true">自由旋转</button>
+                <button type="button" class="pill-btn" data-track="follow" aria-pressed="false">跟随人物</button>
+                <button type="button" class="pill-btn" data-track="turntable" aria-pressed="false">自动环绕</button>
+              </div>
+            </fieldset>
+
+            <fieldset class="control-block">
+              <legend>视角与取景</legend>
+              <div id="view-grid" class="pill-grid pill-grid-4"></div>
+              <div id="framing-grid" class="pill-grid pill-grid-3 sub-grid"></div>
+            </fieldset>
+
+            <fieldset class="control-block">
+              <legend>背景主题</legend>
+              <div id="theme-grid" class="pill-grid pill-grid-3" role="group" aria-label="配色方案">
+                <button type="button" class="pill-btn" data-theme="system" aria-pressed="true">跟随系统</button>
+                <button type="button" class="pill-btn" data-theme="light" aria-pressed="false">浅色</button>
+                <button type="button" class="pill-btn" data-theme="dark" aria-pressed="false">深色</button>
+              </div>
+            </fieldset>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
