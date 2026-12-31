@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { fitPublicFace } from './publicFace';
 import { buildMask } from './museMask';
 import { styleMuseHair } from './museHair';
 
@@ -8,10 +7,11 @@ const smooth = THREE.MathUtils.smoothstep;
 
 // Register the diffuse detail to the sculpt in bind space. Reading position
 // before skinning and morphing keeps the pigment attached to the moving lids.
-function shadeFace(material: THREE.MeshStandardMaterial): void {
+function shadeFace(material: THREE.MeshStandardMaterial, texture: THREE.Texture): void {
   const skin = material.onBeforeCompile;
   material.onBeforeCompile = function (shader, renderer) {
     skin.call(this, shader, renderer);
+    shader.uniforms.uComplexion = { value: texture };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFace;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -21,6 +21,7 @@ function shadeFace(material: THREE.MeshStandardMaterial): void {
         '#include <common>',
         `#include <common>
         varying vec3 vFace;
+        uniform sampler2D uComplexion;
         float spot(vec2 d, vec2 radius) {
           vec2 q = d / radius;
           return exp(-dot(q, q));
@@ -44,27 +45,40 @@ function shadeFace(material: THREE.MeshStandardMaterial): void {
                            - vec3(0.14, 0.19, 0.18) * temple;
         if (face > 0.0) {
           vec2 p = vec2(x, y);
-          // Shape the eyebrow and lip contours in bind-space millimetres.
+          // Pixel landmarks in the 1254 px albedo. Each local correction
+          // feathers out into the common projection over the cheeks.
+          vec2 uv = vec2(628.0 + vFace.x * 7.24, 484.0 - y * 7.85);
+          // Lower and soften the arch at the outer ends of the brows.
+          uv.y += smoothstep(7.0, 16.0, y) * (13.0 - 17.0 * smoothstep(9.0, 47.0, x));
+          float nose = spot(p - vec2(0.0, -37.0), vec2(21.0, 14.0));
+          uv += nose * vec2(8.0 + vFace.x, 22.0);
+          float mouth = (1.0 - smoothstep(22.0, 36.0, x)) * (1.0 - smoothstep(9.0, 20.0, abs(y + 59.0)));
+          float seam = y + 60.2 - 3.7 * smoothstep(2.0, 22.5, x);
+          vec2 lipUv = vec2(640.0 + 7.91 * vFace.x, 967.0 - 0.066 * x * x - 8.1 * seam);
+          uv = mix(uv, lipUv, mouth);
+
+          // Keep the eye opening in the albedo out of the skin sample.
+          // The corneas, iris, lashes and gaze are rendered separately.
           float u = x - ${eye.x.toFixed(1)};
-          float seam = y + 62.7 - (3.9 + sign(vFace.x) * .6) * smoothstep(4.7, 23.5, x);
-          vec3 complexion = diffuseColor.rgb * vec3(1.02, .99, .98);
-          float arch = 18.0 + 2.7 * smoothstep(11., 37., x) - 4.8 * smoothstep(39., 56., x);
-          float browWidth = 2.95 - 2.2 * smoothstep(27., 54., x);
-          float brow = exp(-pow(abs(y - arch) / browWidth, 2.3))
-                       * smoothstep(9., 20., x) * (1. - smoothstep(46., 56., x));
-          complexion = mix(complexion, vec3(.036, .016, .014), brow * .84);
-          float eyeSocket = spot(vec2(u, y - 4.8), vec2(16., 7.));
-          complexion *= 1.0 - vec3(.19, .34, .37) * eyeSocket;
+          float socket = (1.0 - smoothstep(12.0, 17.5, abs(u))) * (1.0 - smoothstep(6.0, 14.0, abs(y)));
+          float top = 444.0 + 0.23 * u * u - 1.32 * u;
+          float bottom = 523.0 - 0.094 * u * u - 1.13 * u;
+          float lo = bottom + 1.0 + (u * 0.08 - y) * 2.1;
+          float hi = top - 4.0 - y * 1.45;
+          float upper = smoothstep(-1.2, -0.5, y - u * 0.105);
+          uv.y = mix(uv.y, mix(max(uv.y, lo), min(uv.y, hi), upper), socket);
+
+          vec3 albedo = texture2D(uComplexion, uv / 1254.0).rgb;
+          vec3 complexion = albedo * diffuse * vec3(1.09, 1.105, 1.19);
+          float brow = spot(p - vec2(31., 19.), vec2(29., 6.5));
+          complexion = mix(complexion, diffuse * vec3(.83, .53, .45), brow * .17);
           float hairline = smoothstep(34.0, 65.0, y + 0.013 * x * x);
           complexion *= 1.0 - 0.24 * hairline;
           float blush = spot(p - vec2(36.0, -25.0), vec2(20.0, 13.0));
           complexion *= 1.0 - vec3(0.0, 0.113, 0.075) * blush;
           float parting = spot(vec2(x, seam), vec2(20.0, 0.86)) * (1.0 - smoothstep(20.0, 22.5, x));
           float corner = spot(vec2(x - 21.5, seam), vec2(2.3, 1.2));
-          float lipEdge = mix(7.4, 5.8 - 1.9 * exp(-x * x / 16.), smoothstep(-1., 1., seam));
-          lipEdge *= 1.0 - smoothstep(5., 25., x);
-          lip = (1.0 - smoothstep(lipEdge - 1.6, lipEdge + 1.7, abs(seam))) * (1.0 - smoothstep(18., 24., x));
-          complexion = mix(complexion, diffuse * vec3(.68, .17, .19), .62 * lip);
+          lip = spot(vec2(x, seam), vec2(18.0, 7.0));
           float nostril = spot(p - vec2(7.35, -38.6), vec2(2.3, 1.15));
           float lid = spot(vec2(u, y + 5.35 - u * 0.08 - 0.016 * u * u), vec2(13.0, 1.18));
           float cornerShadow = spot(vec2(u + 10.8, y + 1.9), vec2(3.75, 1.25));
@@ -184,25 +198,26 @@ function blinkDriver(mesh: THREE.SkinnedMesh) {
 export interface MusePortrait {
   mask: THREE.Group;
   animate: (time: number, walking: boolean) => void;
+  dispose: () => void;
 }
 
-export function preparePortrait(root: THREE.Object3D): MusePortrait | undefined {
+export async function preparePortrait(root: THREE.Object3D): Promise<MusePortrait | undefined> {
   const skin = root.getObjectByName('StudioFemaleBodyMesh') as THREE.SkinnedMesh | undefined;
   const eyes = root.getObjectByName('StudioFemale_Eyes') as THREE.SkinnedMesh | undefined;
   const brows = root.getObjectByName('StudioFemale_Brows') as THREE.SkinnedMesh | undefined;
   const hair = root.getObjectByName('StudioFemale_Hair') as THREE.SkinnedMesh | undefined;
   if (!skin?.isSkinnedMesh || !eyes?.isSkinnedMesh || !brows?.isSkinnedMesh) return;
-  if (skin.morphTargetDictionary?.eyeBlink == null) {
-    // The MPFB lid landmarks refer to this specific indexed topology.
-    if (skin.geometry.attributes.position.count !== 10747 || !skin.geometry.index) return;
-    fitPublicFace(skin, eyes, brows);
-  }
   const lids = blinkDriver(skin);
   const lashes = blinkDriver(brows);
   if (!lids || !lashes) return;
 
   const gaze = new THREE.Vector2();
-  shadeFace(skin.material as THREE.MeshStandardMaterial);
+  const url = new URL('../assets/muse-face.jpg', import.meta.url);
+  const complexion = await new THREE.TextureLoader().loadAsync(url.href);
+  complexion.flipY = false;
+  complexion.colorSpace = THREE.SRGBColorSpace;
+  complexion.anisotropy = 4;
+  shadeFace(skin.material as THREE.MeshStandardMaterial, complexion);
   buildEyes(eyes, gaze);
   brows.material = new THREE.MeshBasicMaterial({ color: '#2b1718', side: THREE.DoubleSide });
   brows.castShadow = false;
@@ -226,5 +241,5 @@ export function preparePortrait(root: THREE.Object3D): MusePortrait | undefined 
       0.095 * Math.sin(time * 1.07) - 0.36 - 0.72 * blink,
     );
   };
-  return { mask: buildMask(eyes), animate };
+  return { mask: buildMask(eyes), animate, dispose: () => complexion.dispose() };
 }

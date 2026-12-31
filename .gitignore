@@ -23,13 +23,14 @@ test-results/
 *.p12
 *.pfx
 
-# Keep personal references, face textures and unlicensed imports outside public/.
+# Keep original photos and unlicensed imports outside public/.
 # Vite copies every file in public/ to dist/, even files ignored by Git.
 /private/
 /local-assets/
 /references/
 /captures/
 /src/assets/muse-face.*
+!/src/assets/muse-face.jpg
 *.blend
 *.blend[0-9]*
 *.fbx

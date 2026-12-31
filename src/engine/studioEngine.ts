@@ -421,7 +421,7 @@ export class HumanMotionStudioEngine {
     });
 
     root.updateMatrixWorld(true);
-    const portrait = preparePortrait(root);
+    const portrait = await preparePortrait(root);
     if (portrait) fitMuseFigure(root);
     const setRunwayLegs = prepareRunwayLegs(root);
     root.updateMatrixWorld(true);
@@ -1122,7 +1122,10 @@ export class HumanMotionStudioEngine {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
     this.props.dispose();
-    for (const rig of this.rigCache.values()) rig.chest?.dispose();
+    for (const rig of this.rigCache.values()) {
+      rig.chest?.dispose();
+      rig.portrait?.dispose();
+    }
     this.controls.dispose();
     this.renderer.dispose();
   }

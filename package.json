@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/natupy*.mjs",
+    "test": "node --test tests/natupy*.mjs tests/portrait.mjs",
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "tsc --noEmit && vite build",
     "build:wasm": "bash wasm-physics/build.sh",

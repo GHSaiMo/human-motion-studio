@@ -28,6 +28,8 @@ npm run dev
 - **服装**可切换服装、鞋袜。选用带动态裙摆的服装时会显示布料硬挺度、阻尼和风力。
 - **镜头**提供正面、斜侧、侧面和背面视角，可切换全身、上半身、面部等取景范围。
 
+查看脸部细节时，先在「人物」中选择「不戴口罩」，再在「镜头」中选择「面部特写」。拖动舞台即可从不同角度查看脸型和眨眼效果。
+
 ## 动作库
 
 | 分组 | 动作 | 实现 |
@@ -45,12 +47,14 @@ npm run dev
 | --- | --- |
 | 修改预设名称、顺序、配色和默认搭配 | [presets.ts](./src/config/presets.ts) 中的服装与动作列表，首项为默认值 |
 | 编辑身体与骨骼 | 用 Blender 导入 [studio-muse.glb](./public/assets/characters/studio-muse.glb)，保留蒙皮、骨骼名称、网格槽位和顶点顺序 |
-| 调整五官、眼神、眨眼与口罩 | [面部塑形](./src/engine/publicFace.ts)、[眼睛与着色](./src/engine/portrait.ts)、[口罩网格](./src/engine/museMask.ts) |
+| 调整五官、眼神、眨眼与口罩 | [头部与身体模型](./public/assets/characters/studio-muse.glb)、[面部贴图](./src/assets/muse-face.jpg)、[面部着色与眨眼](./src/engine/portrait.ts)、[口罩网格](./src/engine/museMask.ts) |
 | 修改运动和落脚位置 | [姿势控制](./src/engine/exercisePose.ts)、[骨骼播放与过渡](./src/engine/posePlayer.ts)、[贴地与碰撞](./src/engine/bodySurface.ts) |
 | 改服饰和配件 | [贴身衣物](./src/engine/runwayOutfit.ts)、[制服上衣](./src/engine/wardrobeBlouses.ts)、[裙装](./src/engine/dressSkirts.ts)、[配饰](./src/engine/wardrobeTrims.ts) |
 | 修改中文界面或渲染逻辑 | [页面](./index.html)、[交互](./src/main.ts)、[样式](./src/styles.css)、[Three.js 场景](./src/engine/studioEngine.ts) |
 
-面部塑形使用随附模型的眼睑顶点编号。重新拓扑后需在 `publicFace.ts` 对应更新。自定义骨骼动画可在 `MOTION_PRESETS` 中新增 `kind: 'clip'` 的预设，设置 `sourceUrl` 和 `clipName`，由[重定向模块](./src/engine/retarget.ts)匹配骨骼。
+脸型和眼睑动画数据保存在 GLB 中。编辑模型时，请保留 `StudioFemaleBodyMesh` 与 `StudioFemale_Brows` 上的 `eyeBlink` 和 `lidArc` 形态键，让眼睑与睫毛同步运动。保留 `StudioFemale_Eyes` 和 `StudioFemale_Hair` 的名称。更换贴图时，需在 `portrait.ts` 中对齐眉眼、鼻尖和唇线的投影坐标。
+
+自定义骨骼动画可在 `MOTION_PRESETS` 中新增 `kind: 'clip'` 的预设，设置 `sourceUrl` 和 `clipName`，由[重定向模块](./src/engine/retarget.ts)匹配骨骼。
 
 ### 物理仿真
 
@@ -61,7 +65,7 @@ npm run dev
 ## 测试与构建
 
 ```bash
-npm test              # 骨骼输入、表面映射、与原版 Python 参考数据的数值对照
+npm test              # 面部模型与贴图、骨骼输入、表面映射、Python 参考数据对照
 npm run typecheck     # TypeScript 类型检查
 npm run build         # 生成 dist/
 npm run preview       # 本地预览生产构建
@@ -81,6 +85,7 @@ npm run build:wasm
 ## 许可与来源
 
 - 本项目的原创代码采用 [MIT 许可](./LICENSE)，欢迎 Fork、修改和提交 Pull Request。发布修改版时请保留相关版权和许可声明。
-- 人物使用 [MakeHuman / MPFB 的 CC0 核心资产](https://static.makehumancommunity.org/about/license.html)，经装配、蒙皮和程序化塑形。模型可直接下载并编辑。
+- 身体使用 [MakeHuman / MPFB 的 CC0 核心资产](https://static.makehumancommunity.org/about/license.html)。头部通过 [Photohuman](https://github.com/super3/photohuman) 拟合，基于 [Google GNM](https://github.com/google/GNM) v4（Apache-2.0），经重新塑形、蒙皮后与身体连接。模型内的 `asset.extras.licences` 和 `asset.extras.modifications` 保留了第三方许可与修改说明。
+- 脸部模型和配套贴图由照片拟合生成。代码的 MIT 许可不包含肖像授权。展示或转发人物模型时，请遵守模型内的 `asset.extras.consent` 说明，取得照片中本人的同意。
 - [NatuPy](https://github.com/mino-minomushi/NatuPy/tree/00693ac8ff7d0aabfc1df9e6b101fb065cb20e20) © 2026 るー。项目保留[上游 MIT 许可](./public/assets/natupy/LICENSE.txt)、[四组系数](./public/assets/natupy/)和[参考数据的生成方法](./tests/natupy.mjs)。
 - 渲染使用 [Three.js](https://github.com/mrdoob/three.js/blob/r174/LICENSE)，开发和打包使用 [Vite](https://github.com/vitejs/vite)。第三方依赖依各自的许可分发。

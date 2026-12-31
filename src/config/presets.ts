@@ -204,9 +204,8 @@ export const HOSIERY_PRESETS: readonly HosieryPreset[] = [
 /**
  * 1. APPEARANCE PRESETS
  *
- * Default character (`studio-muse.glb`) is built clean-room from CC0 MakeHuman / MPFB2
- * with Mixamo 52-bone rigging and separate `Skin_Upper`, `Skin_Legs`, `Outfit_Top`,
- * `Under_Shorts`, `Hair_Studio`, `Eye_Iris`, and `Outfit_Footwear` slots.
+ * The MakeHuman / MPFB2 body uses a fitted GNM v4 head. See asset.extras
+ * in the GLB for the original notices and a summary of mesh changes.
  */
 export const APPEARANCE_PRESETS: readonly AppearancePreset[] = [
   {
@@ -214,7 +213,7 @@ export const APPEARANCE_PRESETS: readonly AppearancePreset[] = [
     adult: true,
     label: '缪斯',
     subtitle: '肩颈放松，台步轻稳。',
-    modelUrl: './assets/characters/studio-muse.glb',
+    modelUrl: './assets/characters/studio-muse.glb?v=2',
     bodyScale: [1.0, 1.0, 1.0],
     skinTint: '#fffaf7',
     skinSubsurface: 0.42,
